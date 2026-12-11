@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .core import convert
+from .core import convert, _ensure_distinct_paths
 from .inplace import convert_in_place
 from .word import convert_docx, check_docx
 
@@ -55,8 +55,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--in-place cannot be combined with --output")
     if args.in_place and (args.check or args.diff):
         parser.error("--in-place cannot be combined with --check or --diff")
-    if args.file is not None and args.output is not None and args.file.resolve() == args.output.resolve():
-        parser.error("--output must differ from --file; use --in-place for a backup")
+    if args.file is not None and args.output is not None:
+        try:
+            _ensure_distinct_paths(args.file, args.output)
+        except (ValueError, OSError) as exc:
+            parser.error(f"--output must differ from --file: {exc}")
     if args.check and args.output is not None:
         parser.error("--check cannot be combined with --output")
     if args.diff and args.output is not None:

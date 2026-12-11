@@ -1,6 +1,6 @@
 # EmDashify — Em Dashes Made Easy
 
-[![PyPI v0.4.0](https://raw.githubusercontent.com/edujbarrios/EmDashify/main/assets/badges/pypi.svg)](https://pypi.org/project/emdashify/)
+[![PyPI v0.5.0](https://raw.githubusercontent.com/edujbarrios/EmDashify/main/assets/badges/pypi.svg)](https://pypi.org/project/emdashify/)
 [![Python 3.10+](https://raw.githubusercontent.com/edujbarrios/EmDashify/main/assets/badges/python.svg)](https://pypi.org/project/emdashify/)
 [![Tests](https://img.shields.io/github/actions/workflow/status/edujbarrios/EmDashify/tests.yml?branch=main&label=tests&logo=githubactions)](https://github.com/edujbarrios/EmDashify/actions/workflows/tests.yml)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause--Attribution-blue)](https://github.com/edujbarrios/EmDashify/blob/main/LICENSE)
@@ -28,6 +28,26 @@ convert("Hello -- world")                  # 'Hello—world'
 convert("hello--world")                    # 'hello—world'
 convert("Hello -- world", compact=False)   # 'Hello — world'
 ```
+
+## Safer conversion and analysis
+
+Common URLs, email addresses, flags, and HTML comments are preserved. Markdown mode also protects links, reference definitions, front matter, tables, and common code constructs. It is conservative rather than a full CommonMark parser.
+
+```python
+from emdashify import analyze, convert, reverse
+
+convert("Visit https://example.com/a--b -- today")
+# 'Visit https://example.com/a--b—today'
+
+report = analyze("Hello -- world")
+assert report.replacements == 1
+assert report.changed
+assert report.converted == "Hello—world"
+
+reverse("Hello—world")  # 'Hello -- world'
+```
+
+The reverse operation is explicit plain-text normalization, not an exact undo. Use backup-protected editing to recover originals. Output aliases (including hard links) are rejected by the Python file APIs and CLI; in-place editing rejects symlinks and hard links.
 
 ## Edit files in place (with a backup)
 

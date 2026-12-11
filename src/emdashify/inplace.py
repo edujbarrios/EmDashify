@@ -30,6 +30,9 @@ def convert_in_place(
     if not source.is_file():
         raise ValueError(f"not a regular file: {source}")
 
+    if source.stat().st_nlink > 1:
+        raise ValueError("in-place conversion does not support hard-linked files")
+
     is_word = source.suffix.lower() == ".docx"
     if is_word:
         if markdown is not None:

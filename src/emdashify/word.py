@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .core import EM_DASH, _conversion_spans
+from .core import EM_DASH, _conversion_spans, _ensure_distinct_paths
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _SPACE = "{http://www.w3.org/XML/1998/namespace}space"
@@ -18,32 +18,46 @@ _STOP = {_W + name for name in ("tab", "br", "cr", "fldChar", "instrText", "draw
 _SKIP = {_W + name for name in ("del", "ins", "moveFrom", "moveTo", "fldSimple")}
 
 
-def _is_visible(node: Any, paragraph: Any) -> bool:
-    parent = node.getparent()
-    while parent is not None and parent is not paragraph:
-        if parent.tag in _SKIP or parent.tag == _W + "p":
-            return False
-        parent = parent.getparent()
-    return parent is paragraph
-
-
-def _segments(paragraph: Any) -> list[list[Any]]:
-    """Join text nodes across runs, but never cross tabs, breaks, or fields."""
+def _segments(paragraph: Any, field_depth: list[int]) -> list[list[Any]]:
+    """Keep edits within visible text, never across fields or skipped nodes."""
     groups: list[list[Any]] = []
     current: list[Any] = []
-    for node in paragraph.iter():
-        if node is paragraph or node.tag not in _STOP | {_W + "t"}:
-            continue
-        if not _is_visible(node, paragraph):
-            continue
-        if node.tag in _STOP:
-            if current:
-                groups.append(current)
-                current = []
-        else:
-            current.append(node)
-    if current:
-        groups.append(current)
+
+    def flush() -> None:
+        if current:
+            groups.append(current.copy())
+            current.clear()
+
+    def walk(node: Any) -> None:
+        tag = node.tag
+        if tag in _SKIP or (tag == _W + "p" and node is not paragraph):
+            flush()
+            return
+        if tag == _W + "fldChar":
+            flush()
+            kind = node.get(_W + "fldCharType")
+            if kind == "begin":
+                field_depth[0] += 1
+            elif kind == "end":
+                field_depth[0] = max(0, field_depth[0] - 1)
+            return
+        if tag in _STOP:
+            flush()
+            return
+        if tag == _W + "t":
+            if not field_depth[0]:
+                current.append(node)
+            return
+        boundary = tag in {_W + "hyperlink", _W + "sdt"}
+        if boundary:
+            flush()
+        for child in node:
+            walk(child)
+        if boundary:
+            flush()
+
+    walk(paragraph)
+    flush()
     return groups
 
 
@@ -78,7 +92,13 @@ def _convert_nodes(nodes: list[Any], compact: bool) -> int:
 
 
 def _convert_xml(root: Any, compact: bool) -> int:
-    return sum(_convert_nodes(group, compact) for p in root.iter(_W + "p") for group in _segments(p))
+    field_depth = [0]
+    return sum(
+        _convert_nodes(group, compact)
+        for p in root.iter(_W + "p")
+        if not any(a.tag in _SKIP for a in p.iterancestors())
+        for group in _segments(p, field_depth)
+    )
 
 
 def _process(path: Path, output: Path | None, compact: bool) -> int:
@@ -93,8 +113,7 @@ def _process(path: Path, output: Path | None, compact: bool) -> int:
     if output is not None:
         if output.suffix.lower() != ".docx":
             raise ValueError("output must end in .docx")
-        if path.resolve() == output.resolve():
-            raise ValueError("output must be different from the source file")
+        _ensure_distinct_paths(path, output)
     document = Document(path)
     count = 0
     for part in document.part.package.parts:
