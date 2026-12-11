@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .core import convert
+from .core import analyze, _ensure_distinct_paths
 from .inplace import convert_in_place
 from .word import convert_docx, check_docx
 
@@ -36,6 +36,7 @@ def _parser() -> argparse.ArgumentParser:
     mode.add_argument("--plain", action="store_true", help="Treat input as plain text, even for .md files")
     parser.add_argument("--check", action="store_true", help="Exit 1 when conversion is needed; do not write")
     parser.add_argument("--diff", action="store_true", help="Show a unified diff instead of converted text")
+    parser.add_argument("--stats", action="store_true", help="Report text replacement count to stderr")
     parser.add_argument("--version", action="version", version=f"emdashify {__version__}")
     return parser
 
@@ -45,6 +46,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     compact = not args.spaced
+    # Pipes use UTF-8 consistently and preserve original line endings, including
+    # CRLF files on Windows. Interactive console streams keep their encoding.
+    for stream in (sys.stdin, sys.stdout):
+        if not stream.isatty() and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", newline="")
     if args.file is not None and args.text is not None:
         parser.error("provide either text or --file, not both")
     if args.output is not None and args.file is None:
@@ -53,10 +59,15 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--in-place requires --file")
     if args.in_place and args.output is not None:
         parser.error("--in-place cannot be combined with --output")
+    if args.in_place and args.stats:
+        parser.error("--stats cannot be combined with --in-place; preview first")
     if args.in_place and (args.check or args.diff):
         parser.error("--in-place cannot be combined with --check or --diff")
-    if args.file is not None and args.output is not None and args.file.resolve() == args.output.resolve():
-        parser.error("--output must differ from --file; use --in-place for a backup")
+    if args.file is not None and args.output is not None:
+        try:
+            _ensure_distinct_paths(args.file, args.output)
+        except (ValueError, OSError) as exc:
+            parser.error(f"--output must differ from --file: {exc}")
     if args.check and args.output is not None:
         parser.error("--check cannot be combined with --output")
     if args.diff and args.output is not None:
@@ -69,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--markdown and --plain are for text files, not Word documents")
         if args.diff:
             parser.error("--diff is not supported for Word documents; use --check")
+        if args.stats:
+            parser.error("--stats is not supported for Word documents; use --check")
         if not args.check and args.output is None and not args.in_place:
             parser.error("Word documents require --output or --in-place (or use --check)")
         try:
@@ -121,11 +134,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        converted = convert(original, compact=compact, markdown=markdown)
+        report = analyze(original, compact=compact, markdown=markdown)
+        converted = report.converted
     except (TypeError, ValueError) as exc:
         parser.error(str(exc))
 
-    changed = converted != original
+    changed = report.changed
+    if args.stats:
+        print(f"{label}: {report.replacements} replacement(s)", file=sys.stderr)
     if args.diff:
         sys.stdout.writelines(
             difflib.unified_diff(

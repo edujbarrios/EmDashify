@@ -157,7 +157,7 @@ class FileTests(unittest.TestCase):
     def test_markdown_auto_detected(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             source = Path(root, "notes.md")
-            source.write_text("`echo -- help`\nHello -- world", encoding="utf-8")
+            source.write_bytes("`echo -- help`\nHello -- world".encode("utf-8"))
             self.assertEqual(convert_file(source), "`echo -- help`\nHello—world")
 
     def test_markdown_override(self) -> None:

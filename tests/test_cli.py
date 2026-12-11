@@ -18,9 +18,16 @@ class CLITests(unittest.TestCase):
             [sys.executable, "-m", "emdashify", *args],
             input=stdin,
             text=True,
+            encoding="utf-8",
             capture_output=True,
             check=False,
         )
+
+    def test_stats(self) -> None:
+        result = self.run_cli("a -- b -- c", "--stats")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "a—b—c\n")
+        self.assertIn("2 replacement(s)", result.stderr)
 
     def test_literal_text(self) -> None:
         result = self.run_cli("Hello -- world")
