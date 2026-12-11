@@ -37,7 +37,7 @@ Common URLs, email addresses, flags, and HTML comments are preserved. Markdown m
 from emdashify import analyze, convert, reverse
 
 convert("Visit https://example.com/a--b -- today")
-# 'Visit https://example.com/a--b—today'
+# 'Visit https://example.com/a--b — today'
 
 report = analyze("Hello -- world")
 assert report.replacements == 1
@@ -46,6 +46,8 @@ assert report.converted == "Hello—world"
 
 reverse("Hello—world")  # 'Hello -- world'
 ```
+
+Use `emdashify --file notes.md --stats` to report replacements on stderr without changing stdout. Redirected CLI streams use UTF-8 and preserve line endings.
 
 The reverse operation is explicit plain-text normalization, not an exact undo. Use backup-protected editing to recover originals. Output aliases (including hard links) are rejected by the Python file APIs and CLI; in-place editing rejects symlinks and hard links.
 

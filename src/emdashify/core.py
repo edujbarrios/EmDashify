@@ -139,6 +139,10 @@ def _conversion_spans(
                 start -= 1
             while end < upper and text[end] in " \t":
                 end += 1
+            # Keep separators beside protected tokens: compact punctuation must
+            # not accidentally extend an auto-detected URL or email address.
+            if (lower > 0 and start == lower) or (upper < len(text) and end == upper):
+                start, end = marker, marker + 2
         # Adjacent standalone markers may share whitespace; each dash is retained.
         if spans:
             start = max(start, spans[-1][1])

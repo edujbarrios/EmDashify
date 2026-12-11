@@ -10,6 +10,8 @@ All notable changes to this project will be documented here.
 - Reject hard-linked files for in-place conversion.
 - Avoid edits across Word fields, revision nodes and hyperlink boundaries; skip complex field contents.
 - Add immutable `ConversionReport`, `analyze()` and explicit plain-text `reverse()`.
+- Add CLI `--stats` for text and Markdown, preserve protected-token separators and use UTF-8 for redirected CLI streams.
+- Fix Windows newline handling and make regression fixtures platform-independent.
 - Add safety regression tests; preserve the dependency-free text core and existing public APIs.
 
 ## [0.4.0] - 2026-11-06

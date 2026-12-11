@@ -20,8 +20,12 @@ class SafetyTests(unittest.TestCase):
 
     def test_prose_still_converts(self):
         self.assertEqual(convert("Visit https://example.com/a--b -- today"),
-                         "Visit https://example.com/a--b—today")
+                         "Visit https://example.com/a--b — today")
         self.assertEqual(convert("a -- b -- c"), "a—b—c")
+        self.assertEqual(convert("see user--name@example.com -- later"),
+                         "see user--name@example.com — later")
+        self.assertEqual(convert("before -- https://example.com/a--b"),
+                         "before — https://example.com/a--b")
 
     def test_markdown_structures(self):
         protected = (
